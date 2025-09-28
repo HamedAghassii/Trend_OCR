@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TREND OCR - Process Video</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: #1a1a1a;
+            border-bottom: 1px solid #2c2c2c;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .user-email {
+            color: #b0b0b0;
+            font-size: 0.875rem;
+        }
+
+        .logout-button {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            color: #F44336;
+            border: 1px solid #F44336;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .logout-button:hover {
+            background: #F44336;
+            color: #ffffff;
+        }
+
+        .main-container {
+            max-width: 1000px;
+            margin: 3rem auto;
+            padding: 0 2rem;
+        }
+
+        .upload-section {
+            background: #1a1a1a;
+            border: 1px solid #2c2c2c;
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .upload-title {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: #ffffff;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .url-input {
+            flex: 1;
+            padding: 1rem;
+            background: #0a0a0a;
+            border: 1px solid #2c2c2c;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .url-input:focus {
+            outline: none;
+            border-color: #4A90E2;
+            background: #0f0f0f;
+        }
+
+        .url-input:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .process-button {
+            padding: 1rem 2rem;
+            background: #4A90E2;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 150px;
+        }
+
+        .process-button:hover:not(:disabled) {
+            background: #357ABD;
+            transform: translateY(-1px);
+        }
+
+        .process-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .hint-text {
+            color: #6b6b6b;
+            font-size: 0.875rem;
+        }
+
+        .status-section {
+            background: #1a1a1a;
+            border: 1px solid #2c2c2c;
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            display: none;
+        }
+
+        .status-section.show {
+            display: block;
+        }
+
+        .status-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .status-title {
+            font-size: 1.25rem;
+            color: #4A90E2;
+        }
+
+        .job-id {
+            color: #6b6b6b;
+            font-size: 0.875rem;
+        }
+
+        .progress-container {
+            margin-bottom: 1.5rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: #2c2c2c;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4A90E2, #357ABD);
+            transition: width 0.3s ease;
+        }
+
+        .status-text {
+            color: #b0b0b0;
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-stage {
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .results-section {
+            background: #1a1a1a;
+            border: 1px solid #2c2c2c;
+            border-radius: 12px;
+            padding: 2rem;
+            display: none;
+        }
+
+        .results-section.show {
+            display: block;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .results-title {
+            font-size: 1.25rem;
+            color: #4CAF50;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: #0a0a0a;
+            border: 1px solid #2c2c2c;
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .metric-card:hover {
+            border-color: #4A90E2;
+            transform: translateY(-2px);
+        }
+
+        .metric-label {
+            display: block;
+            color: #6b6b6b;
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-value {
+            display: block;
+            color: #ffffff;
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .download-button {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .download-button:hover {
+            background: #4CAF50;
+            color: #ffffff;
+        }
+
+        .error-message {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid #F44336;
+            color: #F44336;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 0.8s linear infinite;
+            margin-right: 0.5rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-title">TREND OCR</div>
+        <div class="user-info">
+            <span class="user-email" id="userEmail">Loading...</span>
+            <button class="logout-button" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- Upload Section -->
+        <div class="upload-section">
+            <h2 class="upload-title">Process Instagram Video</h2>
+            
+            <div class="error-message" id="errorMessage"></div>
+            
+            <div class="input-group">
+                <input 
+                    type="url" 
+                    class="url-input" 
+                    id="videoUrl"
+                    placeholder="Paste video link here (Google Drive, Dropbox, or direct URL)..."
+                />
+                <button class="process-button" id="processButton" onclick="processVideo()">
+                    Process Video
+                </button>
+            </div>
+            
+            <p class="hint-text">Supports: Direct URLs, Google Drive, Dropbox, ZIP files</p>
+        </div>
+
+        <!-- Status Section -->
+        <div class="status-section" id="statusSection">
+            <div class="status-header">
+                <h3 class="status-title">Processing Status</h3>
+                <span class="job-id">Job ID: <span id="jobId"></span></span>
+            </div>
+            <div class="progress-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+                <p class="status-text">Progress: <span id="progressText">0%</span></p>
+            </div>
+            <p class="status-stage" id="statusStage">Initializing...</p>
+        </div>
+
+        <!-- Results Section -->
+        <div class="results-section" id="resultsSection">
+            <div class="results-header">
+                <h3 class="results-title">Processing Complete!</h3>
+                <button class="download-button" onclick="downloadResults()">Download JSON</button>
+            </div>
+            <div class="metrics-grid" id="metricsGrid">
+                <!-- Metrics will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Supabase (values will be injected by server)
+        const SUPABASE_URL = 'SUPABASE_URL_PLACEHOLDER';
+        const SUPABASE_ANON_KEY = 'SUPABASE_ANON_KEY_PLACEHOLDER';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let currentJobId = null;
+        let currentResults = null;
+        let statusInterval = null;
+
+        // Check authentication on page load
+        window.addEventListener('load', async () => {
+            const { data: { user } } = await supabase.auth.getUser();
+            
+            if (!user) {
+                // Not authenticated, redirect to login
+                window.location.href = '/';
+                return;
+            }
+            
+            // Display user email
+            document.getElementById('userEmail').textContent = user.email;
+        });
+
+        // Logout function
+        async function logout() {
+            await supabase.auth.signOut();
+            window.location.href = '/';
+        }
+
+        // Process video function
+        async function processVideo() {
+            const url = document.getElementById('videoUrl').value.trim();
+            const errorMsg = document.getElementById('errorMessage');
+            
+            // Reset error message
+            errorMsg.classList.remove('show');
+            
+            if (!url) {
+                showError('Please enter a video URL');
+                return;
+            }
+
+            // Basic URL validation
+            try {
+                new URL(url);
+            } catch {
+                showError('Please enter a valid URL');
+                return;
+            }
+
+            const button = document.getElementById('processButton');
+            const statusSection = document.getElementById('statusSection');
+            const resultsSection = document.getElementById('resultsSection');
+
+            // Reset UI
+            button.disabled = true;
+            button.innerHTML = '<span class="loading-spinner"></span>Processing...';
+            statusSection.classList.add('show');
+            resultsSection.classList.remove('show');
+
+            try {
+                // Get auth token
+                const { data: { session } } = await supabase.auth.getSession();
+                
+                // Send request to backend
+                const response = await fetch('/api/submit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({ url: url })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to submit video');
+                }
+
+                const data = await response.json();
+                currentJobId = data.job_id;
+                
+                // Display job ID
+                document.getElementById('jobId').textContent = currentJobId;
+
+                // Start polling for status
+                startStatusPolling(currentJobId);
+
+            } catch (error) {
+                showError('Error: ' + error.message);
+                button.disabled = false;
+                button.innerHTML = 'Process Video';
+                statusSection.classList.remove('show');
+            }
+        }
+
+        // Start polling for job status
+        function startStatusPolling(jobId) {
+            const statusStage = document.getElementById('statusStage');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+
+            // Clear any existing interval
+            if (statusInterval) {
+                clearInterval(statusInterval);
+            }
+
+            statusInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/api/status/${jobId}`);
+                    const data = await response.json();
+
+                    // Update progress
+                    const progress = data.progress || 0;
+                    progressFill.style.width = `${progress}%`;
+                    progressText.textContent = `${progress}%`;
+
+                    // Update status stage
+                    if (data.message) {
+                        statusStage.textContent = data.message;
+                    }
+
+                    // Map backend status to user-friendly messages
+                    switch(data.status) {
+                        case 'downloading':
+                            statusStage.textContent = 'Downloading video...';
+                            break;
+                        case 'extracting':
+                            statusStage.textContent = 'Extracting frames...';
+                            break;
+                        case 'classifying':
+                            statusStage.textContent = 'Analyzing frames with ML model...';
+                            break;
+                        case 'processing':
+                            statusStage.textContent = 'Extracting Instagram metrics...';
+                            break;
+                        case 'completed':
+                            clearInterval(statusInterval);
+                            statusStage.textContent = 'Processing complete!';
+                            progressFill.style.width = '100%';
+                            progressText.textContent = '100%';
+                            
+                            // Fetch and display results
+                            fetchResults(jobId);
+                            
+                            // Re-enable button
+                            document.getElementById('processButton').disabled = false;
+                            document.getElementById('processButton').innerHTML = 'Process Video';
+                            break;
+                        case 'failed':
+                            clearInterval(statusInterval);
+                            showError('Processing failed: ' + (data.error || 'Unknown error'));
+                            document.getElementById('processButton').disabled = false;
+                            document.getElementById('processButton').innerHTML = 'Process Video';
+                            break;
+                    }
+                } catch (error) {
+                    console.error('Status poll error:', error);
+                }
+            }, 2000); // Poll every 2 seconds
+        }
+
+        // Fetch results
+        async function fetchResults(jobId) {
+            try {
+                const response = await fetch(`/api/results/${jobId}`);
+                if (!response.ok) {
+                    throw new Error('Failed to fetch results');
+                }
+                
+                currentResults = await response.json();
+                displayResults(currentResults);
+                
+            } catch (error) {
+                showError('Error fetching results: ' + error.message);
+            }
+        }
+
+        // Display results
+        function displayResults(results) {
+            const resultsSection = document.getElementById('resultsSection');
+            const metricsGrid = document.getElementById('metricsGrid');
+            
+            // Clear previous metrics
+            metricsGrid.innerHTML = '';
+            
+            // Default metrics to show
+            const metrics = results.metrics || {};
+            const metricsToShow = [
+                { label: 'Views', key: 'views', value: metrics.views || 0 },
+                { label: 'Likes', key: 'likes', value: metrics.likes || 0 },
+                { label: 'Comments', key: 'comments', value: metrics.comments || 0 },
+                { label: 'Shares', key: 'shares', value: metrics.shares || 0 },
+                { label: 'Reach', key: 'reach', value: metrics.reach || 0 },
+                { label: 'Profile Visits', key: 'profile_visits', value: metrics.profile_visits || 0 }
+            ];
+            
+            // Create metric cards
+            metricsToShow.forEach(metric => {
+                const card = document.createElement('div');
+                card.className = 'metric-card';
+                card.innerHTML = `
+                    <span class="metric-label">${metric.label}</span>
+                    <span class="metric-value">${formatNumber(metric.value)}</span>
+                `;
+                metricsGrid.appendChild(card);
+            });
+            
+            // Show results section
+            resultsSection.classList.add('show');
+        }
+
+        // Format numbers with commas
+        function formatNumber(num) {
+            return new Intl.NumberFormat().format(num);
+        }
+
+        // Download results as JSON
+        function downloadResults() {
+            if (!currentResults) return;
+            
+            const blob = new Blob([JSON.stringify(currentResults, null, 2)], { 
+                type: 'application/json' 
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `results_${currentJobId}_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Show error message
+        function showError(message) {
+            const errorMsg = document.getElementById('errorMessage');
+            errorMsg.textContent = message;
+            errorMsg.classList.add('show');
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                errorMsg.classList.remove('show');
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
